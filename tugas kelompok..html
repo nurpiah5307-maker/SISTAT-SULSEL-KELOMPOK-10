@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISTAT SULSEL - Dashboard Statistika Kelompok 10</title>
+    <style>
+/* Pengaturan dasar halaman */
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Arial, sans-serif; background: #f1f5f9; color: #1e293b; }
+
+header { background: #1e3a8a; color: white; padding: 24px; text-align: center; }
+header h1 { margin-bottom: 8px; }
+
+.container { max-width: 1150px; margin: 30px auto; padding: 0 20px; }
+.identitas { background: white; padding: 20px; border-radius: 12px; margin-bottom: 20px; box-shadow: 0 3px 10px #00000012; line-height: 1.7; }
+.identitas h2 { color: #1d4ed8; }
+
+.statistik { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
+.kartu { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 3px 10px #00000012; }
+.kartu h3 { font-size: 16px; color: #475569; }
+.kartu h2 { color: #1d4ed8; font-size: 30px; margin-top: 15px; }
+
+.konten { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; margin-top: 25px; }
+.panel { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 3px 10px #00000012; margin-top: 20px; min-width: 0; }
+.panel h3 { margin-bottom: 15px; color: #1e3a8a; }
+.panel p { color: #64748b; line-height: 1.6; margin-bottom: 10px; }
+
+.wadah-grafik { height: 430px; margin-top: 20px; }
+label { font-size: 14px; }
+select, input { padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; margin-top: 10px; margin-bottom: 10px; }
+.status { background: #eff6ff; padding: 10px; border-radius: 6px; font-size: 13px; }
+
+.tabel-scroll { overflow-x: auto; }
+table { width: 100%; margin-top: 20px; border-collapse: collapse; }
+th, td { padding: 11px; border-bottom: 1px solid #e2e8f0; text-align: left; font-size: 13px; }
+th { background: #eff6ff; }
+tbody tr:hover { background: #f8fafc; }
+
+button { background: #1d4ed8; color: white; border: none; padding: 11px 16px; border-radius: 6px; cursor: pointer; margin-top: 15px; }
+button:hover { background: #1e40af; }
+.keterangan { font-size: 13px; color: #64748b; margin-top: 15px; line-height: 1.5; }
+a { color: #1d4ed8; }
+footer { background: #1e3a8a; color: white; text-align: center; padding: 18px; margin-top: 30px; }
+
+@media(max-width: 800px) {
+    .statistik { grid-template-columns: repeat(2, 1fr); }
+    .konten { grid-template-columns: 1fr; }
+}
+@media(max-width: 500px) {
+    .statistik { grid-template-columns: 1fr; }
+    .container { padding: 0 12px; }
+    .panel { padding: 16px; }
+    .wadah-grafik { height: 350px; }
+}
+
+</style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+    <header>
+        <h1>Dashboard Statistika</h1>
+        <p>Data Sosial Ekonomi Provinsi Sulawesi Selatan</p>
+    </header>
+
+    <main class="container">
+        <section class="identitas">
+            <h2>SISTAT SULSEL</h2>
+            <p>Sistem Informasi Analisis Statistik Sosial Ekonomi</p>
+            <p>Kelompok 10 | Statistika B 2025</p>
+            <p>Nurpiah, Ahmad Zaky, Muhammad Asif Riandi</p>
+        </section>
+
+        <section class="statistik">
+            <div class="kartu"><h3>Jumlah Kabupaten/Kota</h3><h2 id="jumlahWilayah">24</h2></div>
+            <div class="kartu"><h3>Jumlah Indikator</h3><h2>3</h2></div>
+            <div class="kartu"><h3>Jumlah Data</h3><h2 id="jumlahData">72</h2></div>
+            <div class="kartu"><h3>Rata-rata IPM</h3><h2 id="rataIpm">-</h2></div>
+        </section>
+
+        <section class="konten">
+            <div class="panel">
+                <h3>Grafik Statistik Kabupaten/Kota</h3>
+                <label for="pilihIndikator">Pilih indikator:</label>
+                <select id="pilihIndikator">
+                    <option value="ipm">IPM Tahun 2024</option>
+                    <option value="kemiskinan">Kemiskinan Tahun 2025</option>
+                    <option value="tpt">TPT Agustus 2025</option>
+                </select>
+                <div class="wadah-grafik"><canvas id="grafikStatistik"></canvas></div>
+                <p class="keterangan" id="keteranganGrafik"></p>
+            </div>
+            <div class="panel">
+                <h3>Informasi Proyek</h3>
+                <p>Website menampilkan data resmi BPS mengenai IPM, kemiskinan, dan pengangguran di 24 kabupaten/kota Sulawesi Selatan.</p>
+                <p>Data ditampilkan dalam bentuk tabel, grafik, dan ringkasan statistik.</p>
+                <p id="statusDatabase" class="status">Memeriksa koneksi database...</p>
+            </div>
+        </section>
+
+        <section class="panel">
+            <h3>Tabel Data Statistik</h3>
+            <input type="text" id="cariWilayah" placeholder="Cari nama kabupaten/kota...">
+            <div class="tabel-scroll">
+                <table>
+                    <thead><tr><th>No</th><th>Kabupaten/Kota</th><th>IPM 2024</th><th>Kemiskinan 2025 (%)</th><th>TPT Agustus 2025 (%)</th></tr></thead>
+                    <tbody id="isiTabel"></tbody>
+                </table>
+            </div>
+            <button id="unduhCSV">Download Data CSV</button>
+        </section>
+
+        <section class="panel">
+            <h3>Analisis Statistik Deskriptif</h3>
+            <div class="tabel-scroll">
+                <table>
+                    <thead><tr><th>Indikator</th><th>Tahun</th><th>Rata-rata</th><th>Median</th><th>Minimum</th><th>Maksimum</th></tr></thead>
+                    <tbody id="hasilAnalisis"></tbody>
+                </table>
+            </div>
+            <p class="keterangan">Perhitungan menggunakan 24 kabupaten/kota. Data agregat tingkat provinsi tidak dimasukkan ke rata-rata.</p>
+        </section>
+
+        <section class="panel">
+            <h3>Sumber Data Resmi</h3>
+            <p><a href="https://sulsel.bps.go.id/id/statistics-table/3/V25GaFNHaExaMnhITm1sWmRrUlJZelJzYUc1SGR6MDkjMyM3MzAw/indeks-pembangunan-manusia-menurut-kabupaten-kota-di-provinsi-sulawesi-selatan.html?year=2024" target="_blank">BPS - Indeks Pembangunan Manusia 2024</a></p>
+            <p><a href="https://sulsel.bps.go.id/id/statistics-table/2/NDQwIzI=/persentase-penduduk-miskin--p0--menurut-kabupaten-kota-se-sulawesi-selatan--persen-.html" target="_blank">BPS - Persentase Penduduk Miskin 2025</a></p>
+            <p><a href="https://sulsel.bps.go.id/id/statistics-table/2/NDY2IzI=/tingkat-pengangguranterbuka.html" target="_blank">BPS - Tingkat Pengangguran Terbuka Agustus 2025</a></p>
+        </section>
+    </main>
+    <footer><p>UAS Pemrograman Web | Kelompok 10 | Statistika B 2025</p></footer>
+    <script>
+// SISTAT SULSEL - KELOMPOK 10
+// Gaya penulisan dibuat sederhana mengikuti contoh praktikum.
+
+// 1. DATA AWAL DARI TABEL RESMI BPS
+// Data ini menjadi preview jika Supabase belum dikonfigurasi.
+let dataStatistik = [
+{wilayah:"Kepulauan Selayar", ipm:71.98, kemiskinan:10.61, tpt:2.48},
+{wilayah:"Bulukumba", ipm:74.43, kemiskinan:6.06, tpt:2.12},
+{wilayah:"Bantaeng", ipm:72.2, kemiskinan:7.68, tpt:3.74},
+{wilayah:"Jeneponto", ipm:69.45, kemiskinan:11.42, tpt:1.88},
+{wilayah:"Takalar", ipm:72.06, kemiskinan:7.27, tpt:3.76},
+{wilayah:"Gowa", ipm:73.71, kemiskinan:6.64, tpt:4.25},
+{wilayah:"Sinjai", ipm:71.81, kemiskinan:7.41, tpt:2.1},
+{wilayah:"Maros", ipm:74.04, kemiskinan:8.9, tpt:4.13},
+{wilayah:"Pangkajene dan Kepulauan", ipm:73.87, kemiskinan:11.6, tpt:3.9},
+{wilayah:"Barru", ipm:74.51, kemiskinan:8.0, tpt:5.07},
+{wilayah:"Bone", ipm:70.81, kemiskinan:9.13, tpt:2.75},
+{wilayah:"Soppeng", ipm:72.76, kemiskinan:6.65, tpt:4.01},
+{wilayah:"Wajo", ipm:73.98, kemiskinan:5.86, tpt:3.47},
+{wilayah:"Sidenreng Rappang", ipm:74.81, kemiskinan:4.91, tpt:3.36},
+{wilayah:"Pinrang", ipm:75.43, kemiskinan:8.38, tpt:3.65},
+{wilayah:"Enrekang", ipm:75.83, kemiskinan:10.73, tpt:1.78},
+{wilayah:"Luwu", ipm:73.86, kemiskinan:10.97, tpt:3.71},
+{wilayah:"Tana Toraja", ipm:71.94, kemiskinan:10.54, tpt:3.44},
+{wilayah:"Luwu Utara", ipm:74.04, kemiskinan:10.74, tpt:2.24},
+{wilayah:"Luwu Timur", ipm:76.44, kemiskinan:5.79, tpt:3.7},
+{wilayah:"Toraja Utara", ipm:72.31, kemiskinan:10.05, tpt:2.01},
+{wilayah:"Makassar", ipm:85.23, kemiskinan:4.43, tpt:9.6},
+{wilayah:"Parepare", ipm:80.97, kemiskinan:4.44, tpt:4.98},
+{wilayah:"Palopo", ipm:81.25, kemiskinan:7.18, tpt:7.53}
+];
+
+// 2. KONFIGURASI SUPABASE
+// Ganti dua nilai ini dengan Project URL dan anon/public key Supabase.
+const SUPABASE_URL = "https://neaslftlnvkldssusjfh.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_4GDVZeWk1t7DhI45y_kxgw__7Jzx6lm";
+
+let database = null;
+let grafik = null;
+
+// 3. FORMAT ANGKA
+function formatAngka(angka) {
+    return Number(angka).toLocaleString("id-ID", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+    });
+}
+
+// 4. MENAMPILKAN DATA KE TABEL
+function tampilkanTabel(data) {
+    let isiTabel = document.getElementById("isiTabel");
+    isiTabel.innerHTML = "";
+
+    for (let i = 0; i < data.length; i++) {
+        isiTabel.innerHTML += "<tr>" +
+            "<td>" + (i + 1) + "</td>" +
+            "<td>" + data[i].wilayah + "</td>" +
+            "<td>" + formatAngka(data[i].ipm) + "</td>" +
+            "<td>" + formatAngka(data[i].kemiskinan) + "</td>" +
+            "<td>" + formatAngka(data[i].tpt) + "</td>" +
+            "</tr>";
+    }
+
+    if (data.length === 0) {
+        isiTabel.innerHTML = "<tr><td colspan='5'>Data tidak ditemukan.</td></tr>";
+    }
+}
+
+// 5. MENGHITUNG RATA-RATA
+function hitungRataRata(data, indikator) {
+    let total = 0;
+
+    for (let i = 0; i < data.length; i++) {
+        total = total + Number(data[i][indikator]);
+    }
+
+    return total / data.length;
+}
+
+// 6. MENGHITUNG MEDIAN
+function hitungMedian(data, indikator) {
+    let nilai = [];
+
+    for (let i = 0; i < data.length; i++) {
+        nilai.push(Number(data[i][indikator]));
+    }
+
+    nilai.sort(function(a, b) {
+        return a - b;
+    });
+
+    let tengah = Math.floor(nilai.length / 2);
+
+    if (nilai.length % 2 === 0) {
+        return (nilai[tengah - 1] + nilai[tengah]) / 2;
+    }
+
+    return nilai[tengah];
+}
+
+// 7. MENAMPILKAN ANALISIS STATISTIK
+function tampilkanAnalisis() {
+    let isi = document.getElementById("hasilAnalisis");
+    isi.innerHTML = "";
+
+    let daftarIndikator = [
+        {nama: "Indeks Pembangunan Manusia", kolom: "ipm", tahun: 2024},
+        {nama: "Persentase Penduduk Miskin", kolom: "kemiskinan", tahun: 2025},
+        {nama: "Tingkat Pengangguran Terbuka", kolom: "tpt", tahun: 2025}
+    ];
+
+    for (let i = 0; i < daftarIndikator.length; i++) {
+        let kolom = daftarIndikator[i].kolom;
+        let nilai = dataStatistik.map(function(item) {
+            return Number(item[kolom]);
+        });
+
+        let rata = hitungRataRata(dataStatistik, kolom);
+        let median = hitungMedian(dataStatistik, kolom);
+        let minimum = Math.min(...nilai);
+        let maksimum = Math.max(...nilai);
+
+        isi.innerHTML += "<tr>" +
+            "<td>" + daftarIndikator[i].nama + "</td>" +
+            "<td>" + daftarIndikator[i].tahun + "</td>" +
+            "<td>" + formatAngka(rata) + "</td>" +
+            "<td>" + formatAngka(median) + "</td>" +
+            "<td>" + formatAngka(minimum) + "</td>" +
+            "<td>" + formatAngka(maksimum) + "</td>" +
+            "</tr>";
+    }
+
+    document.getElementById("jumlahWilayah").innerText = dataStatistik.length;
+    document.getElementById("jumlahData").innerText = dataStatistik.length * 3;
+    document.getElementById("rataIpm").innerText =
+        formatAngka(hitungRataRata(dataStatistik, "ipm"));
+}
+
+// 8. MEMBUAT GRAFIK
+function tampilkanGrafik(indikator) {
+    let namaIndikator = "";
+    let tahun = "";
+
+    if (indikator === "ipm") {
+        namaIndikator = "Indeks Pembangunan Manusia";
+        tahun = "2024";
+    } else if (indikator === "kemiskinan") {
+        namaIndikator = "Persentase Penduduk Miskin";
+        tahun = "2025";
+    } else {
+        namaIndikator = "Tingkat Pengangguran Terbuka";
+        tahun = "Agustus 2025";
+    }
+
+    let namaWilayah = dataStatistik.map(item => item.wilayah);
+    let nilaiIndikator = dataStatistik.map(item => Number(item[indikator]));
+
+    document.getElementById("keteranganGrafik").innerText =
+        "Grafik " + namaIndikator + " tahun " + tahun + ".";
+
+    let areaGrafik = document.getElementById("grafikStatistik");
+
+    if (grafik !== null) {
+        grafik.destroy();
+    }
+
+    grafik = new Chart(areaGrafik, {
+        type: "bar",
+        data: {
+            labels: namaWilayah,
+            datasets: [{
+                label: namaIndikator,
+                data: nilaiIndikator,
+                backgroundColor: "#1d4ed8"
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                y: {beginAtZero: true},
+                x: {ticks: {maxRotation: 65, minRotation: 45}}
+            }
+        }
+    });
+}
+
+// 9. MENAMPILKAN SELURUH DASHBOARD
+function tampilkanDashboard() {
+    tampilkanTabel(dataStatistik);
+    tampilkanAnalisis();
+    tampilkanGrafik("ipm");
+}
+
+// 10. FITUR PENCARIAN
+document.getElementById("cariWilayah").addEventListener("input", function() {
+    let kataKunci = this.value.toLowerCase();
+
+    let hasilCari = dataStatistik.filter(function(item) {
+        return item.wilayah.toLowerCase().includes(kataKunci);
+    });
+
+    tampilkanTabel(hasilCari);
+});
+
+// 11. MENGGANTI INDIKATOR GRAFIK
+document.getElementById("pilihIndikator").addEventListener("change", function() {
+    tampilkanGrafik(this.value);
+});
+
+// 12. DOWNLOAD DATA CSV
+document.getElementById("unduhCSV").addEventListener("click", function() {
+    let baris = ["Kabupaten/Kota,IPM 2024,Kemiskinan 2025,TPT Agustus 2025"];
+
+    for (let i = 0; i < dataStatistik.length; i++) {
+        let item = dataStatistik[i];
+        baris.push(item.wilayah + "," + item.ipm + "," +
+            item.kemiskinan + "," + item.tpt);
+    }
+
+    let isiCSV = "\uFEFF" + baris.join("\r\n");
+    let file = new Blob([isiCSV], {type: "text/csv;charset=utf-8;"});
+    let alamatFile = URL.createObjectURL(file);
+    let link = document.createElement("a");
+
+    link.href = alamatFile;
+    link.download = "data-statistik-sulawesi-selatan.csv";
+    link.click();
+
+    URL.revokeObjectURL(alamatFile);
+});
+
+// 13. MENGAMBIL DATA DARI SUPABASE
+async function ambilDataSupabase() {
+    if (SUPABASE_URL === "MASUKKAN_URL_PROJECT_SUPABASE" ||
+        SUPABASE_ANON_KEY === "MASUKKAN_ANON_PUBLIC_KEY") {
+
+        document.getElementById("statusDatabase").innerText =
+            "Mode preview. Isi URL dan anon key Supabase untuk mengaktifkan database online.";
+
+        tampilkanDashboard();
+        return;
+    }
+
+    try {
+        database = window.supabase.createClient(
+            SUPABASE_URL,
+            SUPABASE_ANON_KEY
+        );
+
+        let hasil = await database
+            .from("statistik_sulsel")
+            .select("*")
+            .order("wilayah", {ascending: true});
+
+        if (hasil.error) {
+            throw hasil.error;
+        }
+
+        if (hasil.data && hasil.data.length > 0) {
+            dataStatistik = hasil.data;
+        }
+
+        document.getElementById("statusDatabase").innerText =
+            "Database Supabase berhasil terhubung. Data berasal dari database online.";
+
+        tampilkanDashboard();
+
+    } catch (error) {
+        document.getElementById("statusDatabase").innerText =
+            "Koneksi database gagal: " + error.message;
+
+        tampilkanDashboard();
+    }
+}
+
+// 14. MENJALANKAN PROGRAM
+ambilDataSupabase();
+
+</script>
+</body>
+</html>
